@@ -1,0 +1,144 @@
+What you do next (lowest-risk path)
+
+Put the rebuilt tool somewhere clean:
+
+mkdir -p ~/.local/bin
+nano ~/.local/bin/djlib
+chmod +x ~/.local/bin/djlib
+
+
+(paste script content)
+
+Run pipeline (no destructive actions):
+
+djlib --music-root "/media/chrispbacon/8213-8BF1/Music_Library_2026" run --resume
+
+
+Verify what would be repaired:
+
+djlib --music-root "/media/chrispbacon/8213-8BF1/Music_Library_2026" summary --json
+
+
+Apply remux repairs safely (backs up originals automatically inside workspace):
+
+djlib --music-root "/media/chrispbacon/8213-8BF1/Music_Library_2026" repair remux --apply --resume
+
+Next additions to complete your requested end-to-end behavior
+
+You asked for:
+
+normalize filenames + ID3 structures
+
+Serato-optimized minimal tags
+
+duplicate detection
+
+integration with the “main script” processes
+
+The rebuild above is the clean spine. The next two concrete expansions are:
+
+Phase 7: normalize tags using Mutagen:
+
+enforce ID3v2.3 + UTF-16
+
+remove non-Serato frames
+
+write TBPM/TKEY consistently (and your Camelot rules)
+
+log before/after diffs into tag_writes
+
+Phase 9: dedupe:
+
+group by (duration tolerance + partial_sig)
+
+confirm with sha256 inside groups only
+
+emit CSV/JSONL for your delete/move decision
+
+If you want, I will implement those two phases directly into the rebuilt tool as the next revision.
+
+djlib/
+├── djlib.py                 # Main pipeline (analyze → repair → normalize → dedupe)
+├── djlib_preflight.py       # Environment validation & setup ONLY
+├── requirements.txt
+├── schemas/
+│   └── schema_v2.sql
+├── tools/
+│   ├── ffmpeg
+│   ├── ffprobe
+│   └── essentia_streaming_extractor
+└── README.md
+
+
+E. Workspace layout
+
+Creates (if missing):
+
+~/.local/share/djlib/
+├── manifest.sqlite
+├── workspaces/
+│   └── run_<timestamp>/
+│       ├── probes/
+│       ├── repairs/
+│       ├── backups/
+│       ├── logs/
+│       └── checkpoints/
+
+3. Preflight CLI (exact)
+Basic
+djlib-preflight --music-root /path/to/music
+
+With auto-install (explicit)
+djlib-preflight --music-root /path/to/music --install-missing
+
+Strict mode (CI / automation)
+djlib-preflight --music-root /path/to/music --strict
+
+JSON output (for scripts)
+djlib-preflight --music-root /path/to/music --json
+
+4. Exit codes (important)
+Code	Meaning
+0	OK – safe to run pipeline
+1	Warnings only (pipeline allowed)
+2	Missing required dependency
+3	Unsafe filesystem / permissions
+4	SQLite capability failure
+5	Invalid music root
+
+Main script behavior:
+
+If preflight != 0 → refuse to run
+
+5. Example output (human)
+✔ Python 3.12 detected
+✔ Virtualenv active
+✔ ffmpeg found (/usr/bin/ffmpeg)
+✔ ffprobe found
+✔ sqlite3 WAL supported
+✔ Workspace writable
+⚠ essentia_streaming_extractor not found (analysis limited)
+
+Result: SAFE (warnings present)
+
+6. Example output (JSON)
+{
+  "status": "ok",
+  "warnings": ["essentia_missing"],
+  "errors": [],
+  "paths": {
+    "music_root": "/media/.../Music_Library_2026",
+    "workspace": "/home/.../.local/share/djlib"
+  }
+}
+
+
+8. How this integrates with the main script
+
+Main entrypoint must do this first:
+
+djlib-preflight --music-root "$MUSIC_ROOT" || exit 1
+djlib --music-root "$MUSIC_ROOT" run
+
+
+No guessing. No partial execution. No silent failures.
