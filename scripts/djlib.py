@@ -2368,7 +2368,7 @@ def cmd_dedupe(con: sqlite3.Connection, root_id: int, music_root: Path, logfp) -
             match_tier = 0
 
         track_id = int(track_row["track_id"])
-        if tags.get("acoustid_id") and not track_row.get("acoustid_id"):
+        if tags.get("acoustid_id") and not track_row["acoustid_id"]:
             con.execute(
                 "UPDATE tracks SET acoustid_id=?, acoustid_score=?, last_update_utc=? WHERE track_id=?",
                 (tags.get("acoustid_id"), tags.get("acoustid_score"), utc_now(), track_id),
