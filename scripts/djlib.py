@@ -2,7 +2,7 @@
 """
 Title: DJLIB Troubleshooting Runbook
 Version: 0.3.0
-Author: chrispbacon
+Author: DJLIB
 Last Updated: 2026-01-20
 
 Problem Abstract:
@@ -78,7 +78,7 @@ DEFAULT_QUARANTINE_ROOT = Path(
 SOP_METADATA = {
     "title": "DJLIB Troubleshooting Runbook",
     "version": TOOL_VERSION,
-    "author": "chrispbacon",
+    "author": "DJLIB",
     "last_updated": "2026-01-20",
     "abstract": {
         "goal": "Maintain canonical DJ library metadata and filenames.",

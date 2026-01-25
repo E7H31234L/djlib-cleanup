@@ -43,55 +43,55 @@ All global flags should appear **before** the subcommand.
 Template:
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" [global flags...] <subcommand> [subcommand options...]
+python scripts/djlib.py --music-root "/path/to/music_root" [global flags...] <subcommand> [subcommand options...]
 ```
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" --json summary
-python scripts/djlib.py --music-root "/path/to/Music_2" --limit 100 scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --apply quarantine
-python scripts/djlib.py --music-root "/path/to/Music_2" --verbose scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --quiet scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --progress-every 250 scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --progress-seconds 5 scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --no-prompt resume
-python scripts/djlib.py --music-root "/path/to/Music_2" --workspace "/path/to/workspace" scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --db "/path/to/manifest.sqlite" scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --run-id "custom_run" scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --label "Primary USB" scan
-python scripts/djlib.py --music-root "/path/to/Music_2" --no-analysis run
-python scripts/djlib.py --music-root "/path/to/Music_2" --analysis-commit-every 100 analysis
+python scripts/djlib.py --music-root "/path/to/music_root" --json summary
+python scripts/djlib.py --music-root "/path/to/music_root" --limit 100 scan
+python scripts/djlib.py --music-root "/path/to/music_root" --apply quarantine
+python scripts/djlib.py --music-root "/path/to/music_root" --verbose scan
+python scripts/djlib.py --music-root "/path/to/music_root" --quiet scan
+python scripts/djlib.py --music-root "/path/to/music_root" --progress-every 250 scan
+python scripts/djlib.py --music-root "/path/to/music_root" --progress-seconds 5 scan
+python scripts/djlib.py --music-root "/path/to/music_root" --no-prompt resume
+python scripts/djlib.py --music-root "/path/to/music_root" --workspace "/path/to/workspace" scan
+python scripts/djlib.py --music-root "/path/to/music_root" --db "/path/to/manifest.sqlite" scan
+python scripts/djlib.py --music-root "/path/to/music_root" --run-id "custom_run" scan
+python scripts/djlib.py --music-root "/path/to/music_root" --label "Primary USB" scan
+python scripts/djlib.py --music-root "/path/to/music_root" --no-analysis run
+python scripts/djlib.py --music-root "/path/to/music_root" --analysis-commit-every 100 analysis
 ```
 
 ### Core Commands
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" scan
-python scripts/djlib.py --music-root "/path/to/Music_2" probe
-python scripts/djlib.py --music-root "/path/to/Music_2" tags
-python scripts/djlib.py --music-root "/path/to/Music_2" analysis
-python scripts/djlib.py --music-root "/path/to/Music_2" dedupe
+python scripts/djlib.py --music-root "/path/to/music_root" scan
+python scripts/djlib.py --music-root "/path/to/music_root" probe
+python scripts/djlib.py --music-root "/path/to/music_root" tags
+python scripts/djlib.py --music-root "/path/to/music_root" analysis
+python scripts/djlib.py --music-root "/path/to/music_root" dedupe
 ```
 
 ### Full Pipeline Run
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" run
+python scripts/djlib.py --music-root "/path/to/music_root" run
 ```
 
 ### Resume Pipeline
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" resume
-python scripts/djlib.py --music-root "/path/to/Music_2" resume --resume-from dedupe
-python scripts/djlib.py --music-root "/path/to/Music_2" resume --resume-log "/path/to/run_*.jsonl"
+python scripts/djlib.py --music-root "/path/to/music_root" resume
+python scripts/djlib.py --music-root "/path/to/music_root" resume --resume-from dedupe
+python scripts/djlib.py --music-root "/path/to/music_root" resume --resume-log "/path/to/run_*.jsonl"
 ```
 
 ### Dedupe by Filename Similarity
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" --apply dedupe-filenames
-python scripts/djlib.py --music-root "/path/to/Music_2" --apply dedupe-filenames --threshold 0.97 --quarantine "/path/to/quarantine"
+python scripts/djlib.py --music-root "/path/to/music_root" --apply dedupe-filenames
+python scripts/djlib.py --music-root "/path/to/music_root" --apply dedupe-filenames --threshold 0.97 --quarantine "/path/to/quarantine"
 ```
 
 ### Quarantine, Normalize, Cleanup
@@ -99,37 +99,37 @@ python scripts/djlib.py --music-root "/path/to/Music_2" --apply dedupe-filenames
 Note: `--apply` is a global option and should appear **before** the subcommand.
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" --apply quarantine
-python scripts/djlib.py --music-root "/path/to/Music_2" --apply normalize-tags
-python scripts/djlib.py --music-root "/path/to/Music_2" --apply normalize-tags --all
-python scripts/djlib.py --music-root "/path/to/Music_2" --apply normalize-filenames
-python scripts/djlib.py --music-root "/path/to/Music_2" --apply dedupe-titles
-python scripts/djlib.py --music-root "/path/to/Music_2" cleanup
+python scripts/djlib.py --music-root "/path/to/music_root" --apply quarantine
+python scripts/djlib.py --music-root "/path/to/music_root" --apply normalize-tags
+python scripts/djlib.py --music-root "/path/to/music_root" --apply normalize-tags --all
+python scripts/djlib.py --music-root "/path/to/music_root" --apply normalize-filenames
+python scripts/djlib.py --music-root "/path/to/music_root" --apply dedupe-titles
+python scripts/djlib.py --music-root "/path/to/music_root" cleanup
 ```
 
 ### Progress and Logs
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" progress
-python scripts/djlib.py --music-root "/path/to/Music_2" progress --follow
-python scripts/djlib.py --music-root "/path/to/Music_2" logs --limit 20
+python scripts/djlib.py --music-root "/path/to/music_root" progress
+python scripts/djlib.py --music-root "/path/to/music_root" progress --follow
+python scripts/djlib.py --music-root "/path/to/music_root" logs --limit 20
 ```
 
 ### Explain a File Record
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" explain 12345
+python scripts/djlib.py --music-root "/path/to/music_root" explain 12345
 ```
 
 ### Aliases, Runbook, SOP, Compliance
 
 ```
-python scripts/djlib.py --music-root "/path/to/Music_2" artist-aliases --search "artist name"
-python scripts/djlib.py --music-root "/path/to/Music_2" artist-aliases --file-edit
-python scripts/djlib.py --music-root "/path/to/Music_2" runbook --operator "chris"
-python scripts/djlib.py --music-root "/path/to/Music_2" sop
-python scripts/djlib.py --music-root "/path/to/Music_2" sop --playscript
-python scripts/djlib.py --music-root "/path/to/Music_2" compliance-check
+python scripts/djlib.py --music-root "/path/to/music_root" artist-aliases --search "artist name"
+python scripts/djlib.py --music-root "/path/to/music_root" artist-aliases --file-edit
+python scripts/djlib.py --music-root "/path/to/music_root" runbook --operator "chris"
+python scripts/djlib.py --music-root "/path/to/music_root" sop
+python scripts/djlib.py --music-root "/path/to/music_root" sop --playscript
+python scripts/djlib.py --music-root "/path/to/music_root" compliance-check
 ```
 
 ## 2) Preflight Check (`scripts/preFlight_djlib_check.py`)
@@ -148,8 +148,8 @@ Validates system dependencies and music root safety.
 ### Examples
 
 ```
-python scripts/preFlight_djlib_check.py --music-root "/path/to/Music_2"
-python scripts/preFlight_djlib_check.py --music-root "/path/to/Music_2" --json
+python scripts/preFlight_djlib_check.py --music-root "/path/to/music_root"
+python scripts/preFlight_djlib_check.py --music-root "/path/to/music_root" --json
 ```
 
 Exit codes:
@@ -174,9 +174,9 @@ python -m scripts.file_organizer.main --prompt-backup --interactive-tags
 ```
 python -m scripts.file_organizer.main \
   --source "/path/to/normalized_20260124_140444" \
-  --target "/path/to/Music_2" \
-  --quarantine "/path/to/Music_2/quarantine" \
-  --backup-root "/path/to/Music_2/backups" \
+  --target "/path/to/music_root" \
+  --quarantine "/path/to/music_root/quarantine" \
+  --backup-root "/path/to/music_root/backups" \
   --prompt-backup \
   --interactive-tags
 ```

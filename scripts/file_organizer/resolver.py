@@ -43,10 +43,12 @@ class PathResolver:
         raise FileNotFoundError("No normalized source directory found. Use --source.")
 
     def resolve_music_root(self) -> Path:
+        name_env = os.environ.get("DJLIB_MUSIC_ROOT_NAMES")
+        names = [n.strip() for n in (name_env or "Music,music").split(",") if n.strip()]
         for base in self.mount_candidates:
             if not base.exists():
                 continue
-            for name in ("Music", "Music_2", "music"):
+            for name in names:
                 for found in base.rglob(name):
                     if found.is_dir():
                         return found
