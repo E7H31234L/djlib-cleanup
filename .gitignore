@@ -2,3 +2,5 @@ manifest.sqlite*
 __pycache__/
 scripts/file_organizer/reports/*.json
 scripts/file_organizer/progress.json
+venv/
+.venv/

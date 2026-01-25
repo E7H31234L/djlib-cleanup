@@ -71,7 +71,9 @@ JUNK_EXTS = {
 }
 JUNK_NAMES = {".ds_store", "thumbs.db"}
 HISTORY_ROOT = Path("/var/tmp/djlib_history")
-DEFAULT_QUARANTINE_ROOT = Path("/home/chrispbacon/SERATO_MUSIC/quarantine")
+DEFAULT_QUARANTINE_ROOT = Path(
+    os.environ.get("DJLIB_QUARANTINE", str(Path.home() / ".local" / "share" / "djlib" / "quarantine"))
+)
 
 SOP_METADATA = {
     "title": "DJLIB Troubleshooting Runbook",
