@@ -1095,6 +1095,102 @@ def ffprobe(path: Path) -> Tuple[str, str]:
     return pr.stdout, pr.stderr
 
 
+def keyfinder_key(path: Path) -> Optional[str]:
+    if shutil.which("keyfinder-cli") is None:
+        return None
+    pr = run_capture(["keyfinder-cli", "-q", str(path)])
+    output = (pr.stdout or "").strip()
+    if not output:
+        return None
+    return output.splitlines()[-1].strip()
+
+
+def camelot_from_key(key_text: Optional[str]) -> Optional[str]:
+    if not key_text:
+        return None
+    mapping = {
+        "C": "8B",
+        "G": "9B",
+        "D": "10B",
+        "A": "11B",
+        "E": "12B",
+        "B": "1B",
+        "F#": "2B",
+        "Gb": "2B",
+        "Db": "3B",
+        "C#": "3B",
+        "Ab": "4B",
+        "G#": "4B",
+        "Eb": "5B",
+        "D#": "5B",
+        "Bb": "6B",
+        "A#": "6B",
+        "F": "7B",
+        "Am": "8A",
+        "Em": "9A",
+        "Bm": "10A",
+        "F#m": "11A",
+        "Gbm": "11A",
+        "C#m": "12A",
+        "Dbm": "12A",
+        "G#m": "1A",
+        "Abm": "1A",
+        "D#m": "2A",
+        "Ebm": "2A",
+        "A#m": "3A",
+        "Bbm": "3A",
+        "Fm": "4A",
+        "Cm": "5A",
+        "Gm": "6A",
+        "Dm": "7A",
+    }
+    return mapping.get(key_text)
+
+
+def essentia_analyze(path: Path) -> Dict[str, Any]:
+    tool = None
+    for candidate in ("essentia_streaming_extractor_music", "essentia_streaming_extractor"):
+        if shutil.which(candidate):
+            tool = candidate
+            break
+    if not tool:
+        return {}
+
+    with tempfile.TemporaryDirectory(prefix="djlib_essentia_") as temp_dir:
+        output_path = Path(temp_dir) / "analysis.json"
+        cmd = [tool, str(path), str(output_path)]
+        pr = run_capture(cmd)
+        if pr.returncode != 0 or not output_path.exists():
+            return {}
+        try:
+            data = json.loads(output_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    bpm = None
+    bpm_conf = None
+    energy = None
+    energy_conf = None
+    rhythm = data.get("rhythm") or {}
+    lowlevel = data.get("lowlevel") or {}
+
+    bpm = rhythm.get("bpm")
+    bpm_conf = rhythm.get("bpm_confidence")
+
+    if isinstance(lowlevel.get("spectral_energy"), dict):
+        energy = lowlevel.get("spectral_energy", {}).get("mean")
+    if energy is None:
+        energy = lowlevel.get("average_loudness")
+
+    return {
+        "bpm": bpm,
+        "bpm_conf": bpm_conf,
+        "energy": energy,
+        "energy_conf": energy_conf,
+        "tool_id": tool,
+    }
+
+
 def parse_probe_min(ffprobe_json: str) -> Dict[str, Any]:
     try:
         obj = json.loads(ffprobe_json)
@@ -2135,7 +2231,7 @@ def cmd_scan(con: sqlite3.Connection, root_id: int, music_root: Path, run_id: st
     total = limit if limit else None
     reporter = ProgressReporter("scan", "seen", logfp, total=total)
     count = 0
-    for p in sorted(music_root.rglob("*")):
+    for p in music_root.rglob("*"):
         if limit and count >= limit:
             break
         if not is_audio(p):
@@ -2389,6 +2485,86 @@ def cmd_tags(con: sqlite3.Connection, root_id: int, music_root: Path, logfp, lim
         if n % 200 == 0:
             con.commit()
         reporter.update(n, rel)
+    con.commit()
+    reporter.finish(n)
+    return 0
+
+
+def cmd_analyze(
+    con: sqlite3.Connection,
+    root_id: int,
+    music_root: Path,
+    logfp,
+    limit: int,
+    commit_every: int,
+) -> int:
+    jlog(logfp, {"analysis_start": {"started_utc": utc_now(), "root_id": root_id}})
+    rows = con.execute(
+        """
+        SELECT file_id, path
+        FROM files
+        WHERE root_id=? AND status='active'
+        ORDER BY file_id ASC
+        """,
+        (root_id,),
+    ).fetchall()
+
+    total = min(len(rows), limit) if limit else len(rows)
+    reporter = ProgressReporter("analysis", "analyzed", logfp, total=total)
+
+    n = 0
+    for r in rows:
+        if limit and n >= limit:
+            break
+        file_id = int(r["file_id"])
+        rel = Path(r["path"])
+        path = music_root / rel
+        if not path.exists():
+            con.execute("UPDATE files SET status='missing' WHERE file_id=?", (file_id,))
+            con.commit()
+            continue
+
+        key_text = keyfinder_key(path)
+        camelot = camelot_from_key(key_text)
+        essentia_info = essentia_analyze(path)
+
+        con.execute(
+            """
+            INSERT INTO analysis(file_id, analyze_utc, bpm, bpm_conf, key_text, camelot, key_conf,
+                                 energy, energy_conf, tool_id, tool_version)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(file_id) DO UPDATE SET
+              analyze_utc=excluded.analyze_utc,
+              bpm=excluded.bpm,
+              bpm_conf=excluded.bpm_conf,
+              key_text=excluded.key_text,
+              camelot=excluded.camelot,
+              key_conf=excluded.key_conf,
+              energy=excluded.energy,
+              energy_conf=excluded.energy_conf,
+              tool_id=excluded.tool_id,
+              tool_version=excluded.tool_version
+            """,
+            (
+                file_id,
+                utc_now(),
+                essentia_info.get("bpm"),
+                essentia_info.get("bpm_conf"),
+                key_text,
+                camelot,
+                None,
+                essentia_info.get("energy"),
+                essentia_info.get("energy_conf"),
+                essentia_info.get("tool_id") or ("keyfinder" if key_text else None),
+                None,
+            ),
+        )
+
+        n += 1
+        if commit_every and n % commit_every == 0:
+            con.commit()
+        reporter.update(n, Path(rel))
+
     con.commit()
     reporter.finish(n)
     return 0
@@ -4612,6 +4788,7 @@ def _run_steps(
     apply: bool,
     limit: int,
     steps: List[str],
+    analyze_commit_every: int,
 ) -> int:
     for step in steps:
         if step == "scan":
@@ -4620,6 +4797,8 @@ def _run_steps(
             cmd_probe(con, root_id, music_root, logfp, limit=limit)
         elif step == "tags":
             cmd_tags(con, root_id, music_root, logfp, limit=limit)
+        elif step == "analysis":
+            cmd_analyze(con, root_id, music_root, logfp, limit=limit, commit_every=analyze_commit_every)
         elif step == "dedupe-filenames":
             cmd_dedupe_filenames(con, root_id, music_root, run_path, logfp, apply=apply)
         elif step == "dedupe":
@@ -4642,6 +4821,7 @@ def detect_resume_step(run_log: Path, steps: Optional[List[str]] = None) -> Opti
         "scan",
         "probe",
         "tags",
+        "analysis",
         "dedupe",
         "quarantine",
         "normalize-tags",
@@ -4664,6 +4844,8 @@ def detect_resume_step(run_log: Path, steps: Optional[List[str]] = None) -> Opti
                     done["probe"] = True
                 if "tags" in obj:
                     done["tags"] = True
+                if "analysis" in obj:
+                    done["analysis"] = True
                 if "dedupe_filenames" in obj and "dedupe-filenames" in done:
                     done["dedupe-filenames"] = True
                 if "dedupe" in obj:
@@ -4693,6 +4875,8 @@ def cmd_run(
     run_id: str,
     apply: bool,
     limit: int,
+    analyze: bool,
+    analyze_commit_every: int,
     prompt: bool = True,
 ) -> int:
     run_path = run_dir(workspace, run_id)
@@ -4721,6 +4905,8 @@ def cmd_run(
                     limit,
                     resume_log=resume_log,
                     resume_from=None,
+                    analyze=analyze,
+                    analyze_commit_every=analyze_commit_every,
                 )
         history_dir = history_run_dir(run_id)
         for session in sessions:
@@ -4749,6 +4935,8 @@ def cmd_run(
                 limit,
                 resume_log=log_path,
                 resume_from=None,
+                analyze=analyze,
+                analyze_commit_every=analyze_commit_every,
             )
         archive_path(run_path, history_run_dir(run_id))
         run_path = run_dir(workspace, run_id)
@@ -4767,6 +4955,8 @@ def cmd_run(
         "probe",
         "tags",
     ]
+    if analyze:
+        steps.append("analysis")
     if dedupe_filenames:
         steps.append("dedupe-filenames")
     steps.extend(["dedupe", "quarantine", "normalize-tags", "normalize-filenames"])
@@ -4784,6 +4974,7 @@ def cmd_run(
             apply,
             limit,
             steps,
+            analyze_commit_every,
         )
         jlog(logfp, {"run_done": cmd_summary(con, root_id)})
     con.execute("UPDATE runs SET status=?, completed_utc=? WHERE run_id=?", ("completed", utc_now(), run_id))
@@ -4801,6 +4992,8 @@ def cmd_resume(
     limit: int,
     resume_log: Optional[Path],
     resume_from: Optional[str],
+    analyze: bool,
+    analyze_commit_every: int,
 ) -> int:
     if resume_log:
         run_path = resume_log.parent.parent
@@ -4808,7 +5001,10 @@ def cmd_resume(
         run_path = latest_run_dir(workspace) or run_dir(workspace, run_id)
     resolved_run_id = run_id_from_dir(run_path) or run_id
     session_meta = load_session_meta(run_path) or {}
+    analyze = analyze or resume_from == "analysis"
     steps = ["scan", "probe", "tags"]
+    if analyze:
+        steps.append("analysis")
     if session_meta.get("dedupe_filenames"):
         steps.append("dedupe-filenames")
     steps.extend(["dedupe", "quarantine", "normalize-tags", "normalize-filenames"])
@@ -4849,6 +5045,7 @@ def cmd_resume(
             apply,
             limit,
             steps[start_index:],
+            analyze_commit_every,
         )
         jlog(logfp, {"run_done": cmd_summary(con, root_id)})
     con.execute("UPDATE runs SET status=?, completed_utc=? WHERE run_id=?", ("completed", utc_now(), resolved_run_id))
@@ -4869,6 +5066,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="Print JSON output for summary/explain")
     p.add_argument("--limit", default=0, type=int, help="Limit items processed per command (0=unlimited)")
     p.add_argument("--apply", action="store_true", help="Apply changes (quarantine/tag writes/renames) when supported")
+    p.add_argument("--no-analysis", action="store_true", help="Skip BPM/key analysis in run/resume")
+    p.add_argument("--analysis-commit-every", type=int, default=200, help="Commit analysis every N files")
     p.add_argument("-v", "--verbose", action="store_true", help="Verbose progress output")
     p.add_argument("-q", "--quiet", action="store_true", help="Suppress progress output")
     p.add_argument("--progress-every", type=int, default=500, help="Emit progress every N items")
@@ -4880,6 +5079,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("scan", help="Discover files")
     sub.add_parser("probe", help="Run ffprobe and compute partial signatures")
     sub.add_parser("tags", help="Read tags into the database")
+    sub.add_parser("analysis", help="Analyze BPM/energy/key (essentia/keyfinder)")
     sub.add_parser("dedupe", help="Group by work and select keepers")
     dedupe_names = sub.add_parser("dedupe-filenames", help="Dedupe by filename similarity (requires --apply)")
     dedupe_names.add_argument("--threshold", type=float, default=0.95, help="Similarity threshold (default 0.95)")
@@ -4897,7 +5097,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("cleanup", help="Remove junk files and empty directories")
 
     prog = sub.add_parser("progress", help="Show latest log progress")
-    prog.add_argument("scope", nargs="?", choices=["scan", "probe", "tags", "run"], help="Optional command scope")
+    prog.add_argument(
+        "scope",
+        nargs="?",
+        choices=["scan", "probe", "tags", "analysis", "run"],
+        help="Optional command scope",
+    )
     prog.add_argument("--follow", action="store_true", help="Stream log lines for the selected scope")
 
     logs = sub.add_parser("logs", help="List recent log files")
@@ -4906,12 +5111,15 @@ def build_parser() -> argparse.ArgumentParser:
     ex = sub.add_parser("explain", help="Print DB record for a file_id")
     ex.add_argument("file_id", type=int)
 
-    sub.add_parser("run", help="Scan -> probe -> tags -> dedupe -> quarantine -> normalize tags -> normalize filenames")
+    sub.add_parser(
+        "run",
+        help="Scan -> probe -> tags -> analysis -> dedupe -> quarantine -> normalize tags -> normalize filenames",
+    )
     resume = sub.add_parser("resume", help="Resume the last run from the next unfinished phase")
     resume.add_argument("--resume-log", help="Path to a specific run_*.jsonl log to resume from")
     resume.add_argument(
         "--resume-from",
-        choices=["scan", "probe", "tags", "dedupe", "quarantine", "normalize-tags", "normalize-filenames"],
+        choices=["scan", "probe", "tags", "analysis", "dedupe", "quarantine", "normalize-tags", "normalize-filenames"],
         help="Force resume from a specific phase",
     )
 
@@ -5039,6 +5247,19 @@ def main(argv: Optional[List[str]] = None) -> int:
             with log_path.open("a", encoding="utf-8") as logfp:
                 return cmd_tags(con, root_id, music_root, logfp, limit=int(args.limit))
 
+        if args.cmd == "analysis":
+            log_path = default_log_path(resolve.workspace, "analysis", run_id)
+            maybe_prompt_interrupted(log_path, "analysis", prompt=not no_prompt, archive_dir=resolve.workspace / "quarantine" / "logs", label="analysis")
+            with log_path.open("a", encoding="utf-8") as logfp:
+                return cmd_analyze(
+                    con,
+                    root_id,
+                    music_root,
+                    logfp,
+                    limit=int(args.limit),
+                    commit_every=int(args.analysis_commit_every),
+                )
+
         if args.cmd == "dedupe":
             log_path = default_log_path(resolve.workspace, "dedupe", run_id)
             maybe_prompt_interrupted(log_path, "dedupe", prompt=not no_prompt, archive_dir=resolve.workspace / "quarantine" / "logs", label="dedupe")
@@ -5157,7 +5378,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
 
         if args.cmd == "run":
-            return cmd_run(con, root_id, music_root, resolve.workspace, run_id, apply=bool(args.apply), limit=int(args.limit), prompt=not no_prompt)
+            return cmd_run(
+                con,
+                root_id,
+                music_root,
+                resolve.workspace,
+                run_id,
+                apply=bool(args.apply),
+                limit=int(args.limit),
+                analyze=not bool(args.no_analysis),
+                analyze_commit_every=int(args.analysis_commit_every),
+                prompt=not no_prompt,
+            )
 
         if args.cmd == "resume":
             resume_log = Path(args.resume_log).expanduser().resolve() if args.resume_log else None
@@ -5170,6 +5402,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     run_id,
                     apply=bool(args.apply),
                     limit=int(args.limit),
+                    analyze=not bool(args.no_analysis),
+                    analyze_commit_every=int(args.analysis_commit_every),
                     prompt=not no_prompt,
                 )
             return cmd_resume(
@@ -5182,6 +5416,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 limit=int(args.limit),
                 resume_log=resume_log,
                 resume_from=args.resume_from,
+                analyze=not bool(args.no_analysis),
+                analyze_commit_every=int(args.analysis_commit_every),
             )
 
         die(f"Unknown command: {args.cmd}")

@@ -3,7 +3,7 @@ import argparse, shutil, sys, os, sqlite3, json, platform, time
 from pathlib import Path
 
 REQUIRED_BINS = ["ffmpeg", "ffprobe", "sqlite3", "fpcalc"]
-OPTIONAL_BINS = ["essentia_streaming_extractor", "keyfinder-cli", "fpcalc"]
+OPTIONAL_BINS = ["essentia_streaming_extractor_music", "essentia_streaming_extractor", "keyfinder-cli"]
 REQUIRED_PY = ["mutagen"]
 
 def which(name):

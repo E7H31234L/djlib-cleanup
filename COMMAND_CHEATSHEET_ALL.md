@@ -59,6 +59,8 @@ python scripts/djlib.py --music-root "/path/to/Music_2" --workspace "/path/to/wo
 python scripts/djlib.py --music-root "/path/to/Music_2" --db "/path/to/manifest.sqlite" scan
 python scripts/djlib.py --music-root "/path/to/Music_2" --run-id "custom_run" scan
 python scripts/djlib.py --music-root "/path/to/Music_2" --label "Primary USB" scan
+python scripts/djlib.py --music-root "/path/to/Music_2" --no-analysis run
+python scripts/djlib.py --music-root "/path/to/Music_2" --analysis-commit-every 100 analysis
 ```
 
 ### Core Commands
@@ -67,6 +69,7 @@ python scripts/djlib.py --music-root "/path/to/Music_2" --label "Primary USB" sc
 python scripts/djlib.py --music-root "/path/to/Music_2" scan
 python scripts/djlib.py --music-root "/path/to/Music_2" probe
 python scripts/djlib.py --music-root "/path/to/Music_2" tags
+python scripts/djlib.py --music-root "/path/to/Music_2" analysis
 python scripts/djlib.py --music-root "/path/to/Music_2" dedupe
 ```
 

@@ -12,6 +12,7 @@ features including:
 - Audio file scanning and probing with FFmpeg/FFprobe integration
 - Metadata extraction and normalization using Mutagen and ExifTool
 - Advanced duplicate detection with audio fingerprinting
+- Key analysis via keyfinder-cli and BPM/energy analysis via Essentia (optional)
 - Serato-optimized tagging with Camelot key detection
 - Safe file operations with automatic backup and quarantine
 - Progress tracking and resumable workflows
@@ -25,7 +26,7 @@ features including:
 sudo apt install ffmpeg ffprobe sqlite3
 
 # Optional but recommended
-sudo apt install fpcalc essentia-streaming-extractor
+sudo apt install fpcalc essentia-streaming-extractor keyfinder-cli
 pip install mutagen tqdm
 ```
 
@@ -52,6 +53,9 @@ djlib-preflight --music-root "/path/to/your/music"
 # Run analysis pipeline (safe, no changes)
 djlib --music-root "/path/to/your/music" run --resume
 
+# Skip analysis step (faster runs)
+djlib --music-root "/path/to/your/music" run --no-analysis
+
 # Review what would be changed
 djlib --music-root "/path/to/your/music" summary --json
 
@@ -74,6 +78,7 @@ djlib --music-root "/path/to/music" resume
 djlib --music-root "/path/to/music" scan          # Discover files
 djlib --music-root "/path/to/music" probe         # Analyze audio properties
 djlib --music-root "/path/to/music" tags          # Extract metadata
+djlib --music-root "/path/to/music" analysis      # BPM/energy/key analysis
 djlib --music-root "/path/to/music" dedupe        # Find duplicates
 ```
 
