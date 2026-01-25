@@ -21,6 +21,11 @@ CREATE TABLE IF NOT EXISTS runs (
   started_utc INTEGER NOT NULL,
   root_id INTEGER NOT NULL,
   workspace TEXT NOT NULL,
+  run_dir TEXT,
+  session_folder TEXT,
+  status TEXT,
+  completed_utc INTEGER,
+  archived_utc INTEGER,
   tool_version TEXT NOT NULL,
   host TEXT,
   notes TEXT,
@@ -32,6 +37,8 @@ CREATE TABLE IF NOT EXISTS tracks (
   work_key TEXT NOT NULL UNIQUE,
   canonical_artist TEXT NOT NULL,
   canonical_title TEXT NOT NULL,
+  canonical_artist_norm TEXT,
+  canonical_title_norm TEXT,
   canonical_album TEXT,
   canonical_album_artist TEXT,
   canonical_year INTEGER,
@@ -72,6 +79,8 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE INDEX IF NOT EXISTS idx_files_status ON files(status);
 CREATE INDEX IF NOT EXISTS idx_files_partial_sig ON files(partial_sig);
 CREATE INDEX IF NOT EXISTS idx_files_track_id ON files(track_id);
+CREATE INDEX IF NOT EXISTS idx_tracks_artist_title_norm ON tracks(canonical_artist_norm, canonical_title_norm);
+CREATE INDEX IF NOT EXISTS idx_tracks_title_norm ON tracks(canonical_title_norm);
 
 CREATE TABLE IF NOT EXISTS file_tags (
   file_id INTEGER PRIMARY KEY,
@@ -85,6 +94,12 @@ CREATE TABLE IF NOT EXISTS file_tags (
   genre TEXT,
   compilation INTEGER,
   tag_json TEXT,
+  mb_artist_id TEXT,
+  mb_recording_id TEXT,
+  mb_release_group_id TEXT,
+  mb_artist_ids TEXT,
+  mb_recording_ids TEXT,
+  mb_release_group_ids TEXT,
   fp_duration REAL,
   fp_fingerprint TEXT,
   acoustid_id TEXT,
@@ -149,5 +164,11 @@ CREATE TABLE IF NOT EXISTS acoustid_cache (
   acoustid_title TEXT,
   acoustid_album TEXT,
   acoustid_json TEXT,
+  mb_artist_id TEXT,
+  mb_recording_id TEXT,
+  mb_release_group_id TEXT,
+  mb_artist_ids TEXT,
+  mb_recording_ids TEXT,
+  mb_release_group_ids TEXT,
   last_lookup_utc INTEGER
 );
