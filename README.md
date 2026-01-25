@@ -1,70 +1,310 @@
-# DJLIB Cleanup Toolkit
+# DJLIB - DJ Library Management System
 
-DJLIB cleanup utilities for scanning, dedupe, normalization, and safe
-organization of DJ libraries. The toolkit includes a main workflow CLI,
-preflight validation, and a file organizer for normalized batches.
+A comprehensive Python tool for managing, organizing, and maintaining DJ music
+libraries with advanced duplicate detection, metadata normalization, and Serato
+integration.
 
-## Features
+## 🎯 Overview
 
-- End-to-end DJ library workflow: scan → probe → tags → dedupe → normalize
-- Preflight validation for tools and environment readiness
-- Normalized batch organizer with quality ranking and quarantine
-- Metadata stripping with configurable tag preservation (default: artist, track)
-- Dynamic path resolution with workspace overrides
-- Progress tracking, dry-run support, and detailed reporting
+DJLIB provides a complete pipeline for managing large music libraries with
+features including:
 
-## Requirements
+- Audio file scanning and probing with FFmpeg/FFprobe integration
+- Metadata extraction and normalization using Mutagen and ExifTool
+- Advanced duplicate detection with audio fingerprinting
+- Serato-optimized tagging with Camelot key detection
+- Safe file operations with automatic backup and quarantine
+- Progress tracking and resumable workflows
 
-- Python 3.10+
-- Tools: `ffmpeg`, `ffprobe`, `sqlite3`, `fpcalc`
-- Python: `mutagen`
+## 🚀 Quick Start
 
-## Project Modules
+### Prerequisites
 
-- `scripts/djlib.py`: main DJLIB workflow CLI
-- `scripts/preFlight_djlib_check.py`: environment validation
-- `scripts/file_organizer`: normalized file organizer
-- `COMMAND_CHEATSHEET_ALL.md`: full execution cheat sheet
+```bash
+# Required tools
+sudo apt install ffmpeg ffprobe sqlite3
 
-## Quick Start
-
-Run a preflight check:
-
-```
-python scripts/preFlight_djlib_check.py --music-root "/path/to/Music_2"
+# Optional but recommended
+sudo apt install fpcalc essentia-streaming-extractor
+pip install mutagen tqdm
 ```
 
-Run the file organizer in dry-run mode:
+### Installation
+
+```bash
+# Clone and install
+git clone https://github.com/E7H31234L/djlib_cleanup.git
+cd djlib-cleanup
+chmod +x scripts/djlib.py scripts/preFlight_djlib_check.py
+
+# Create symlink for system-wide access
+mkdir -p ~/.local/bin
+ln -s "$(pwd)/scripts/djlib.py" ~/.local/bin/djlib
+ln -s "$(pwd)/scripts/preFlight_djlib_check.py" ~/.local/bin/djlib-preflight
+```
+
+### First Run
+
+```bash
+# Validate environment
+djlib-preflight --music-root "/path/to/your/music"
+
+# Run analysis pipeline (safe, no changes)
+djlib --music-root "/path/to/your/music" run --resume
+
+# Review what would be changed
+djlib --music-root "/path/to/your/music" summary --json
+
+# Apply repairs safely (with automatic backups)
+djlib --music-root "/path/to/your/music" --apply repair remux --resume
+```
+
+## 📋 Commands
+
+### Core Pipeline Commands
+
+```bash
+# Complete end-to-end workflow
+djlib --music-root "/path/to/music" run
+
+# Resume interrupted workflow
+djlib --music-root "/path/to/music" resume
+
+# Individual pipeline stages
+djlib --music-root "/path/to/music" scan          # Discover files
+djlib --music-root "/path/to/music" probe         # Analyze audio properties
+djlib --music-root "/path/to/music" tags          # Extract metadata
+djlib --music-root "/path/to/music" dedupe        # Find duplicates
+```
+
+### Management Commands
+
+```bash
+# Duplicate removal (safe - moves to quarantine)
+djlib --music-root "/path/to/music" --apply dedupe-filenames
+djlib --music-root "/path/to/music" --apply dedupe-titles
+
+# Metadata normalization
+djlib --music-root "/path/to/music" --apply normalize-tags
+djlib --music-root "/path/to/music" --apply normalize-filenames
+
+# Quarantine management
+djlib --music-root "/path/to/music" --apply quarantine
+
+# Library statistics and reporting
+djlib --music-root "/path/to/music" summary
+djlib --music-root "/path/to/music" logs
+djlib --music-root "/path/to/music" progress
+```
+
+### Analysis and Debugging
+
+```bash
+# File-level investigation
+djlib --music-root "/path/to/music" explain 12345
+
+# Artist alias management
+djlib --music-root "/path/to/music" artist-aliases --search "Daft Punk"
+
+# Interactive troubleshooting
+djlib --music-root "/path/to/music" runbook
+
+# Compliance checking
+djlib --music-root "/path/to/music" compliance-check
+```
+
+## 🗂️ Workspace Structure
+
+DJLIB creates a structured workspace in `~/.local/share/djlib/`:
 
 ```
-python -m scripts.file_organizer.main \
-  --source "/path/to/normalized_20260124_140444" \
-  --target "/path/to/Music_2" \
-  --quarantine "/path/to/Music_2/quarantine" \
-  --backup-root "/path/to/Music_2/backups" \
-  --dry-run
+~/.local/share/djlib/
+|-- manifest.sqlite                 # Main database
+|-- workspaces/
+|   `-- run_20240124_143000/         # Timestamped run folders
+|       |-- probes/                 # Audio analysis results
+|       |-- repairs/                # File repair operations
+|       |-- backups/                # Original file backups
+|       |-- logs/                   # Detailed operation logs
+|       `-- checkpoints/            # Progress state files
+`-- quarantine/                     # Duplicate/junk files
 ```
 
-## Workflow Safety
+## 🔧 Configuration
 
-- Use `--dry-run` before applying changes
-- Use `--prompt-backup` to control backup-on-overwrite
-- Review quarantine contents before removal
+### Environment Variables
 
-## Architecture
+```bash
+export MUSIC_ROOT="/path/to/your/music"          # Default music directory
+export XDG_DATA_HOME="$HOME/.local/share"       # Database location
+export XDG_STATE_HOME="$HOME/.local/state"      # Workspace location
+```
 
-- `djlib.py`: main orchestration CLI (scan → probe → tags → dedupe → normalize)
-- `preFlight_djlib_check.py`: dependency and environment validation
-- `file_organizer`: normalized batch organizer with dynamic paths
-- `COMMAND_CHEATSHEET_ALL.md`: complete CLI usage and examples
+### Command Line Options
 
-## Troubleshooting
+```bash
+# Global options
+djlib --music-root "/path/to/music" \
+      --workspace "/custom/workspace" \
+      --db "/custom/db.sqlite" \
+      --label "MyLibrary" \
+      --json \
+      --apply \
+      --verbose [COMMAND]
+```
 
-- Preflight errors: install missing binaries or Python modules, then rerun
-- `--music-root` errors: verify path exists and is not `/` or `$HOME`
-- Unexpected quarantines: review duplicate rules and quality ranking
-- Slow runs: use `--limit` for smaller batches and validate disk throughput
+## 🛡️ Safety Features
 
-## Documentation
+### Pre-flight Validation
 
-For full command coverage and examples, see `COMMAND_CHEATSHEET_ALL.md`.
+```bash
+# Comprehensive environment check
+djlib-preflight --music-root "/path/to/music" --strict --json
+```
+
+Exit codes:
+
+- `0`: Safe to proceed
+- `1`: Warnings present (proceed with caution)
+- `2-5`: Critical errors (do not proceed)
+
+### Backup and Recovery
+
+- Automatic backups: Original files are backed up before any modification
+- Quarantine system: Duplicates are moved, not deleted
+- Resumable workflows: Interrupted operations can be safely resumed
+- Dry-run mode: Preview changes before applying
+
+## 📊 Database Schema
+
+The system uses SQLite with the following key tables:
+
+- `roots`: Registered music library roots
+- `files`: File metadata and paths
+- `audio_probe`: Technical audio properties
+- `tags_read`: Extracted ID3/metadata tags
+- `fingerprints`: Audio signatures for duplicate detection
+- `duplicates`: Duplicate group relationships
+
+See `scripts/djlib_sql_schema_v2` for complete schema.
+
+## 🎵 Serato Integration
+
+DJLIB optimizes tags for Serato compatibility:
+
+- ID3v2.3 + UTF-16 encoding
+- Essential frames only: Title, Artist, Album, Genre, Year, Track, BPM, Key
+- Camelot key notation: Automatic musical key detection and conversion
+- BPM normalization: Consistent tempo tagging
+
+## 🔍 Duplicate Detection
+
+Multi-layered duplicate detection:
+
+1. Duration similarity (+/- 0.5 seconds)
+2. Partial audio signatures (first/last 64KB)
+3. Acoustic fingerprinting (chromaprint/fpcalc)
+4. SHA256 verification (within duplicate groups)
+5. Filename similarity (optional)
+
+## 📝 Examples
+
+### Basic Library Analysis
+
+```bash
+# Analyze library safely
+djlib --music-root "/media/USB/Music" run
+
+# Get JSON summary
+djlib --music-root "/media/USB/Music" summary --json > library_report.json
+
+# Check specific file
+djlib --music-root "/media/USB/Music" explain 12345
+```
+
+### Duplicate Management
+
+```bash
+# Find filename duplicates (high similarity)
+djlib --music-root "/media/USB/Music" --apply dedupe-filenames --threshold 0.95
+
+# Find title-based duplicates
+djlib --music-root "/media/USB/Music" --apply dedupe-titles
+
+# Manual review before quarantine
+djlib --music-root "/media/USB/Music" dedupe
+```
+
+### Metadata Normalization
+
+```bash
+# Normalize all tags to Serato standards
+djlib --music-root "/media/USB/Music" --apply normalize-tags --all
+
+# Normalize filenames to canonical format
+djlib --music-root "/media/USB/Music" --apply normalize-filenames
+```
+
+### Advanced Workflows
+
+```bash
+# Resume from specific phase
+djlib --music-root "/media/USB/Music" resume --resume-from dedupe
+
+# Limit processing for testing
+djlib --music-root "/media/USB/Music" run --limit 100
+
+# Verbose logging
+djlib --music-root "/media/USB/Music" run --verbose --progress-every 50
+```
+
+## 🔧 Troubleshooting
+
+### Common Issues
+
+1. Missing dependencies: Run `djlib-preflight --install-missing`
+2. Permission errors: Ensure read/write access to music directory
+3. Interrupted operations: Use `resume` command to continue
+4. Storage space: Check workspace has room for backups
+
+### Debug Mode
+
+```bash
+# Enable verbose logging
+djlib --music-root "/path/to/music" run --verbose
+
+# Follow progress in real-time
+djlib --music-root "/path/to/music" progress --follow
+
+# Interactive troubleshooting
+djlib --music-root "/path/to/music" runbook
+```
+
+## 🧰 Additional Tools
+
+- File organizer: `python -m scripts.file_organizer.main --dry-run`
+- Full command reference: `COMMAND_CHEATSHEET_ALL.md`
+
+## 📄 License
+
+This project is open source. See the repository for licensing details.
+
+## 🤝 Contributing
+
+Contributions welcome. Please:
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
+
+## 📞 Support
+
+For issues and questions:
+
+- Check the troubleshooting runbook: `djlib --music-root "/path" runbook`
+- Review logs: `djlib --music-root "/path" logs`
+- File issues on GitHub
+
+Important: Always run with `--dry-run` first when possible, and ensure you
+have backups of critical music files before using `--apply` options.
