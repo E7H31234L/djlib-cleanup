@@ -5073,6 +5073,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--progress-every", type=int, default=500, help="Emit progress every N items")
     p.add_argument("--progress-seconds", type=float, default=10.0, help="Emit progress every N seconds")
     p.add_argument("--no-prompt", action="store_true", help="Skip prompt on interrupted runs")
+    p.add_argument("--examples", nargs="?", const="all", help="Show example commands and exit")
 
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -5148,7 +5149,101 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _extract_examples_arg(args: List[str]) -> Optional[str]:
+    if "--examples" not in args:
+        return None
+    idx = args.index("--examples")
+    if idx + 1 < len(args) and not args[idx + 1].startswith("-"):
+        return args[idx + 1]
+    return "all"
+
+
+def _print_examples(section: str) -> None:
+    examples = {
+        "summary": ["python scripts/djlib.py --music-root \"/path/to/music_root\" summary"],
+        "scan": ["python scripts/djlib.py --music-root \"/path/to/music_root\" scan"],
+        "probe": ["python scripts/djlib.py --music-root \"/path/to/music_root\" probe"],
+        "tags": ["python scripts/djlib.py --music-root \"/path/to/music_root\" tags"],
+        "analysis": ["python scripts/djlib.py --music-root \"/path/to/music_root\" analysis"],
+        "dedupe": ["python scripts/djlib.py --music-root \"/path/to/music_root\" dedupe"],
+        "dedupe-filenames": [
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" --apply dedupe-filenames",
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" --apply dedupe-filenames --threshold 0.97",
+        ],
+        "quarantine": ["python scripts/djlib.py --music-root \"/path/to/music_root\" --apply quarantine"],
+        "normalize-tags": [
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" --apply normalize-tags",
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" --apply normalize-tags --all",
+        ],
+        "normalize-filenames": [
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" --apply normalize-filenames"
+        ],
+        "dedupe-titles": ["python scripts/djlib.py --music-root \"/path/to/music_root\" --apply dedupe-titles"],
+        "run": ["python scripts/djlib.py --music-root \"/path/to/music_root\" run"],
+        "resume": [
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" resume",
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" resume --resume-from dedupe",
+        ],
+        "progress": [
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" progress",
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" progress --follow",
+        ],
+        "logs": ["python scripts/djlib.py --music-root \"/path/to/music_root\" logs --limit 20"],
+        "explain": ["python scripts/djlib.py --music-root \"/path/to/music_root\" explain 12345"],
+        "artist-aliases": [
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" artist-aliases --search \"artist name\"",
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" artist-aliases --file-edit",
+        ],
+        "runbook": ["python scripts/djlib.py --music-root \"/path/to/music_root\" runbook --operator \"chris\""],
+        "sop": [
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" sop",
+            "python scripts/djlib.py --music-root \"/path/to/music_root\" sop --playscript",
+        ],
+        "compliance": ["python scripts/djlib.py --music-root \"/path/to/music_root\" compliance-check"],
+        "cleanup": ["python scripts/djlib.py --music-root \"/path/to/music_root\" cleanup"],
+    }
+
+    if section == "all":
+        header = "DJLIB Main Workflow Examples"
+        sections = [
+            "summary",
+            "scan",
+            "probe",
+            "tags",
+            "analysis",
+            "run",
+            "resume",
+            "dedupe-filenames",
+            "progress",
+        ]
+    else:
+        header = f"DJLIB Examples: {section}"
+        sections = [section]
+
+    lines = [header, ""]
+    for name in sections:
+        entries = examples.get(name)
+        if not entries:
+            continue
+        title = name.replace("-", " ").title()
+        lines.append(f"{title}:")
+        for entry in entries:
+            lines.append(f"  {entry}")
+        lines.append("")
+
+    if len(lines) == 2:
+        lines.append("No examples found. Available sections:")
+        lines.append("  " + ", ".join(sorted(examples.keys())))
+
+    print("\n".join(lines).strip())
+
+
 def main(argv: Optional[List[str]] = None) -> int:
+    raw_args = argv if argv is not None else sys.argv[1:]
+    example_section = _extract_examples_arg(raw_args)
+    if example_section is not None:
+        _print_examples(example_section)
+        return 0
     parser = build_parser()
     args = parser.parse_args(argv)
 

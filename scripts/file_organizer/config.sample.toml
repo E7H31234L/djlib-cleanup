@@ -1,0 +1,13 @@
+[file_organizer]
+source_dir = "/path/to/normalized"
+target_root = "/path/to/music"
+quarantine_root = "/path/to/music/quarantine"
+backup_root = "/path/to/music/backups"
+batch_size = 200
+source_recursive = true
+backup_overwrites = true
+create_archive = true
+dry_run = false
+
+# Optional tag preservation (list or map)
+preserve_tags = ["artist", "track", "title"]

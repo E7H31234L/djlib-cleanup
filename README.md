@@ -28,6 +28,9 @@ sudo apt install ffmpeg ffprobe sqlite3
 # Optional but recommended
 sudo apt install fpcalc essentia-streaming-extractor keyfinder-cli
 pip install mutagen tqdm
+
+# Web UI (optional)
+pip install fastapi uvicorn rq redis pydantic
 ```
 
 ### Installation
@@ -143,7 +146,16 @@ DJLIB creates a structured workspace in `~/.local/share/djlib/`:
 export MUSIC_ROOT="/path/to/your/music"          # Default music directory
 export XDG_DATA_HOME="$HOME/.local/share"       # Database location
 export XDG_STATE_HOME="$HOME/.local/state"      # Workspace location
+export DJLIB_SOURCE_DIR="/path/to/normalized"    # File organizer source override
+export DJLIB_MUSIC_ROOT="/path/to/music"         # File organizer target override
+export DJLIB_MUSIC_ROOT_NAMES="Music,music"      # Auto-detect target folders
+export DJLIB_OPERATOR="DJ Name"                   # Operator name for run logs
+export REDIS_URL="redis://localhost:6379/0"       # Web UI job queue
+export DJLIB_WEBUI_AUTO=true                       # Auto-launch Web UI on runs
+export DJLIB_WEBUI_URL="http://127.0.0.1:8000/healthz"  # Web UI health check
 ```
+
+Store secrets in environment variables or `.env` (ignored by git).
 
 ### Command Line Options
 
@@ -156,6 +168,27 @@ djlib --music-root "/path/to/music" \
       --json \
       --apply \
       --verbose [COMMAND]
+```
+
+### File Organizer Config
+
+`scripts/file_organizer/config.toml` is auto-generated on first run. You can copy and customize the sample
+in `scripts/file_organizer/config.sample.toml` or edit the generated file directly:
+
+```toml
+[file_organizer]
+source_dir = "/path/to/normalized"
+target_root = "/path/to/music"
+quarantine_root = "/path/to/music/quarantine"
+backup_root = "/path/to/music/backups"
+batch_size = 200
+source_recursive = true
+backup_overwrites = true
+create_archive = true
+dry_run = false
+
+# Optional tag preservation (list or map)
+preserve_tags = ["artist", "track", "title"]
 ```
 
 ## 🛡️ Safety Features
@@ -288,7 +321,14 @@ djlib --music-root "/path/to/music" runbook
 ## 🧰 Additional Tools
 
 - File organizer: `python -m scripts.file_organizer.main --dry-run`
-- Full command reference: `COMMAND_CHEATSHEET_ALL.md`
+- File organizer preflight: `python -m scripts.file_organizer.main --preflight`
+- File organizer web UI: `uvicorn scripts.file_organizer.web_ui:app --reload --host 0.0.0.0 --port 8000`
+- File organizer web UI launcher: `python -m scripts.file_organizer.webui_launcher`
+- Web UI guide: `scripts/file_organizer/README_WEBUI.md`
+- Command references: `docs/COMMAND_CHEATSHEET_ALL.md`
+
+Note: The file organizer CLI auto-launches the Web UI on runs/resume unless disabled with
+`--no-webui` or `DJLIB_WEBUI_AUTO=false`.
 
 ## 📄 License
 

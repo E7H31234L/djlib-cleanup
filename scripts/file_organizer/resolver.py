@@ -1,32 +1,30 @@
 import os
+import os
 from pathlib import Path
-from typing import Optional
+from typing import List
+
+from .platform import mount_candidates, music_root_candidates, project_root, workspace_root
 
 
 class PathResolver:
     def __init__(self) -> None:
-        user = os.environ.get("USER") or "user"
-        self.project_root = Path(
-            os.environ.get(
-                "PROJECT_ROOT",
-                str(Path.home() / ".local" / "share" / "projects" / "djlib-cleanup"),
-            )
-        )
-        self.workspace_root = Path(
-            os.environ.get("WORKSPACE_ROOT", str(Path.home() / ".local" / "share" / "projects"))
-        )
-        self.mount_candidates = [
-            Path("/media") / user,
-            Path("/mnt"),
-        ]
+        self.project_root = project_root("djlib-cleanup")
+        self.workspace_root = workspace_root()
+        self.mount_candidates = mount_candidates()
 
     def resolve_source(self) -> Path:
-        candidates = []
+        candidates: List[Path] = []
+        source_override = (PathResolver._env_path("DJLIB_SOURCE_DIR")
+                           or PathResolver._env_path("DJLIB_NORMALIZED_SOURCE"))
+        if source_override:
+            candidates.append(source_override)
+
         for base in [self.workspace_root, self.project_root]:
             candidates.extend(
                 [
                     base / "normalized_20260124_140444",
                     base / "input" / "normalized_files",
+                    base / "normalized_files",
                 ]
             )
 
@@ -40,10 +38,14 @@ class PathResolver:
             if candidate.exists():
                 return candidate
 
-        raise FileNotFoundError("No normalized source directory found. Use --source.")
+        raise FileNotFoundError("No normalized source directory found. Use --source or DJLIB_SOURCE_DIR.")
 
     def resolve_music_root(self) -> Path:
-        name_env = os.environ.get("DJLIB_MUSIC_ROOT_NAMES")
+        for candidate in music_root_candidates():
+            if candidate.exists():
+                return candidate
+
+        name_env = PathResolver._env_value("DJLIB_MUSIC_ROOT_NAMES")
         names = [n.strip() for n in (name_env or "Music,music").split(",") if n.strip()]
         for base in self.mount_candidates:
             if not base.exists():
@@ -54,3 +56,14 @@ class PathResolver:
                         return found
 
         return self.workspace_root / "music_root"
+
+    @staticmethod
+    def _env_value(name: str) -> str:
+        return str(PathResolver._env_path(name) or "")
+
+    @staticmethod
+    def _env_path(name: str) -> Path | None:
+        value = os.environ.get(name)
+        if not value:
+            return None
+        return Path(os.path.expandvars(os.path.expanduser(value)))

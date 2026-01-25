@@ -20,11 +20,27 @@ def check_sqlite():
     con.close()
 
 def main():
+    if "--examples" in sys.argv:
+        print(
+            "\n".join(
+                [
+                    "DJLIB Preflight Examples",
+                    "",
+                    "Basic check:",
+                    "  python scripts/preFlight_djlib_check.py --music-root \"/path/to/music_root\"",
+                    "",
+                    "JSON output:",
+                    "  python scripts/preFlight_djlib_check.py --music-root \"/path/to/music_root\" --json",
+                ]
+            )
+        )
+        sys.exit(0)
     ap = argparse.ArgumentParser("djlib-preflight")
     ap.add_argument("--music-root", required=True)
     ap.add_argument("--install-missing", action="store_true")
     ap.add_argument("--strict", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--examples", action="store_true", help="Show example commands and exit")
     args = ap.parse_args()
 
     result = {"warnings": [], "errors": []}
