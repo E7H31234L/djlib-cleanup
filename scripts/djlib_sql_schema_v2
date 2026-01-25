@@ -40,11 +40,14 @@ CREATE TABLE IF NOT EXISTS tracks (
   canonical_artist_norm TEXT,
   canonical_title_norm TEXT,
   canonical_album TEXT,
+  canonical_album_norm TEXT,
   canonical_album_artist TEXT,
   canonical_year INTEGER,
   canonical_track_no INTEGER,
   canonical_disc_no INTEGER,
   canonical_genre TEXT,
+  acoustid_id TEXT,
+  acoustid_score REAL,
   confidence REAL,
   last_update_utc INTEGER
 );
@@ -79,6 +82,7 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE INDEX IF NOT EXISTS idx_files_status ON files(status);
 CREATE INDEX IF NOT EXISTS idx_files_partial_sig ON files(partial_sig);
 CREATE INDEX IF NOT EXISTS idx_files_track_id ON files(track_id);
+CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256);
 CREATE INDEX IF NOT EXISTS idx_tracks_artist_title_norm ON tracks(canonical_artist_norm, canonical_title_norm);
 CREATE INDEX IF NOT EXISTS idx_tracks_title_norm ON tracks(canonical_title_norm);
 
@@ -111,6 +115,24 @@ CREATE TABLE IF NOT EXISTS file_tags (
   FOREIGN KEY(file_id) REFERENCES files(file_id) ON DELETE CASCADE
 );
 
+CREATE INDEX IF NOT EXISTS idx_file_tags_acoustid_id ON file_tags(acoustid_id);
+
+CREATE TABLE IF NOT EXISTS tags (
+  file_id INTEGER PRIMARY KEY,
+  artist TEXT,
+  album TEXT,
+  title TEXT,
+  tracknumber TEXT,
+  genre TEXT,
+  bpm_tag TEXT,
+  key_tag TEXT,
+  mb_recording_id TEXT,
+  tags_hash TEXT,
+  updated_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_tags_hash ON tags(tags_hash);
+
 CREATE TABLE IF NOT EXISTS probes (
   file_id INTEGER PRIMARY KEY,
   ffprobe_utc INTEGER,
@@ -134,6 +156,25 @@ CREATE TABLE IF NOT EXISTS analysis (
   FOREIGN KEY(file_id) REFERENCES files(file_id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS repair_state (
+  file_id INTEGER PRIMARY KEY,
+  last_seen_utc INTEGER,
+  ffprobe_stderr TEXT,
+  ffprobe_json TEXT,
+  candidate_issues TEXT,
+  candidate_severity TEXT,
+  candidate_action TEXT,
+  validate_ok INTEGER,
+  validate_stderr TEXT,
+  validate_utc INTEGER,
+  validate_cache_key TEXT,
+  remux_applied INTEGER,
+  remux_backup_path TEXT,
+  remux_utc INTEGER,
+  remux_detail TEXT,
+  last_update_utc INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS tag_writes (
   file_id INTEGER,
   write_utc INTEGER,
@@ -143,6 +184,19 @@ CREATE TABLE IF NOT EXISTS tag_writes (
   PRIMARY KEY(file_id, write_utc),
   FOREIGN KEY(file_id) REFERENCES files(file_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS events (
+  event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id TEXT NOT NULL,
+  utc INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  path TEXT NOT NULL,
+  detail TEXT,
+  FOREIGN KEY(run_id) REFERENCES runs(run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_run_id ON events(run_id);
+CREATE INDEX IF NOT EXISTS idx_events_utc ON events(utc);
 
 CREATE TABLE IF NOT EXISTS duplicates (
   track_id INTEGER,

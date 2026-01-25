@@ -338,6 +338,7 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE INDEX IF NOT EXISTS idx_files_status ON files(status);
 CREATE INDEX IF NOT EXISTS idx_files_partial_sig ON files(partial_sig);
 CREATE INDEX IF NOT EXISTS idx_files_track_id ON files(track_id);
+CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256);
 
 CREATE INDEX IF NOT EXISTS idx_tracks_artist_title_norm ON tracks(canonical_artist_norm, canonical_title_norm);
 CREATE INDEX IF NOT EXISTS idx_tracks_title_norm ON tracks(canonical_title_norm);
@@ -370,6 +371,24 @@ CREATE TABLE IF NOT EXISTS file_tags (
   mb_release_group_ids TEXT,
   FOREIGN KEY(file_id) REFERENCES files(file_id) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_file_tags_acoustid_id ON file_tags(acoustid_id);
+
+CREATE TABLE IF NOT EXISTS tags (
+  file_id INTEGER PRIMARY KEY,
+  artist TEXT,
+  album TEXT,
+  title TEXT,
+  tracknumber TEXT,
+  genre TEXT,
+  bpm_tag TEXT,
+  key_tag TEXT,
+  mb_recording_id TEXT,
+  tags_hash TEXT,
+  updated_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_tags_hash ON tags(tags_hash);
 
 CREATE TABLE IF NOT EXISTS artist_aliases (
   alias_id INTEGER PRIMARY KEY,
@@ -409,6 +428,25 @@ CREATE TABLE IF NOT EXISTS analysis (
   FOREIGN KEY(file_id) REFERENCES files(file_id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS repair_state (
+  file_id INTEGER PRIMARY KEY,
+  last_seen_utc INTEGER,
+  ffprobe_stderr TEXT,
+  ffprobe_json TEXT,
+  candidate_issues TEXT,
+  candidate_severity TEXT,
+  candidate_action TEXT,
+  validate_ok INTEGER,
+  validate_stderr TEXT,
+  validate_utc INTEGER,
+  validate_cache_key TEXT,
+  remux_applied INTEGER,
+  remux_backup_path TEXT,
+  remux_utc INTEGER,
+  remux_detail TEXT,
+  last_update_utc INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS tag_writes (
   file_id INTEGER,
   write_utc INTEGER,
@@ -418,6 +456,19 @@ CREATE TABLE IF NOT EXISTS tag_writes (
   PRIMARY KEY(file_id, write_utc),
   FOREIGN KEY(file_id) REFERENCES files(file_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS events (
+  event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id TEXT NOT NULL,
+  utc INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  path TEXT NOT NULL,
+  detail TEXT,
+  FOREIGN KEY(run_id) REFERENCES runs(run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_run_id ON events(run_id);
+CREATE INDEX IF NOT EXISTS idx_events_utc ON events(utc);
 
 CREATE TABLE IF NOT EXISTS duplicates (
   track_id INTEGER,
@@ -754,6 +805,11 @@ def has_unique_index(con: sqlite3.Connection, table: str, columns: Tuple[str, ..
     return False
 
 
+def has_index(con: sqlite3.Connection, table: str, index_name: str) -> bool:
+    indexes = con.execute(f"PRAGMA index_list({table})").fetchall()
+    return any(idx[1] == index_name for idx in indexes)
+
+
 def rebuild_files_table_without_global_unique(con: sqlite3.Connection) -> None:
     row = con.execute(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='files'"
@@ -838,6 +894,8 @@ def apply_migrations(con: sqlite3.Connection) -> None:
         con.execute("ALTER TABLE files ADD COLUMN quarantine_path TEXT")
     if table_exists(con, "files") and not has_unique_index(con, "files", ("root_id", "path")):
         con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_files_root_path ON files(root_id, path)")
+    if table_exists(con, "files") and not has_index(con, "files", "idx_files_sha256"):
+        con.execute("CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256)")
     if table_exists(con, "runs") and not has_column(con, "runs", "run_dir"):
         con.execute("ALTER TABLE runs ADD COLUMN run_dir TEXT")
     if table_exists(con, "runs") and not has_column(con, "runs", "session_folder"):
@@ -860,6 +918,68 @@ def apply_migrations(con: sqlite3.Connection) -> None:
         con.execute("ALTER TABLE tracks ADD COLUMN acoustid_id TEXT")
     if table_exists(con, "tracks") and not has_column(con, "tracks", "acoustid_score"):
         con.execute("ALTER TABLE tracks ADD COLUMN acoustid_score REAL")
+    if table_exists(con, "file_tags") and not has_index(con, "file_tags", "idx_file_tags_acoustid_id"):
+        con.execute("CREATE INDEX IF NOT EXISTS idx_file_tags_acoustid_id ON file_tags(acoustid_id)")
+    if not table_exists(con, "tags"):
+        con.execute(
+            """
+            CREATE TABLE tags (
+              file_id INTEGER PRIMARY KEY,
+              artist TEXT,
+              album TEXT,
+              title TEXT,
+              tracknumber TEXT,
+              genre TEXT,
+              bpm_tag TEXT,
+              key_tag TEXT,
+              mb_recording_id TEXT,
+              tags_hash TEXT,
+              updated_utc INTEGER NOT NULL
+            )
+            """
+        )
+        con.execute("CREATE INDEX IF NOT EXISTS idx_tags_hash ON tags(tags_hash)")
+    if not table_exists(con, "repair_state"):
+        con.execute(
+            """
+            CREATE TABLE repair_state (
+              file_id INTEGER PRIMARY KEY,
+              last_seen_utc INTEGER,
+              ffprobe_stderr TEXT,
+              ffprobe_json TEXT,
+              candidate_issues TEXT,
+              candidate_severity TEXT,
+              candidate_action TEXT,
+              validate_ok INTEGER,
+              validate_stderr TEXT,
+              validate_utc INTEGER,
+              validate_cache_key TEXT,
+              remux_applied INTEGER,
+              remux_backup_path TEXT,
+              remux_utc INTEGER,
+              remux_detail TEXT,
+              last_update_utc INTEGER
+            )
+            """
+        )
+    if not table_exists(con, "events"):
+        con.execute(
+            """
+            CREATE TABLE events (
+              event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+              run_id TEXT NOT NULL,
+              utc INTEGER NOT NULL,
+              kind TEXT NOT NULL,
+              path TEXT NOT NULL,
+              detail TEXT,
+              FOREIGN KEY(run_id) REFERENCES runs(run_id)
+            )
+            """
+        )
+    if table_exists(con, "events") and not has_index(con, "events", "idx_events_run_id"):
+        con.execute("CREATE INDEX IF NOT EXISTS idx_events_run_id ON events(run_id)")
+    if table_exists(con, "events") and not has_index(con, "events", "idx_events_utc"):
+        con.execute("CREATE INDEX IF NOT EXISTS idx_events_utc ON events(utc)")
     if table_exists(con, "duplicates") and not has_column(con, "duplicates", "track_id"):
         con.execute("ALTER TABLE duplicates RENAME TO duplicates_old")
         con.execute(
@@ -925,6 +1045,9 @@ def connect_db(db_path: Path) -> sqlite3.Connection:
     con = sqlite3.connect(str(db_path))
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys=ON;")
+    con.execute("PRAGMA journal_mode=WAL;")
+    con.execute("PRAGMA synchronous=NORMAL;")
+    con.execute("PRAGMA busy_timeout=5000;")
     apply_migrations(con)
     return con
 
@@ -933,6 +1056,8 @@ def connect_db_readonly(db_path: Path) -> sqlite3.Connection:
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys=ON;")
+    con.execute("PRAGMA busy_timeout=5000;")
+    con.execute("PRAGMA query_only=ON;")
     return con
 
 # ----------------------------
