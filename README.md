@@ -1,8 +1,17 @@
 # DJLIB Cleanup Toolkit
 
-DJLIB cleanup utilities for scanning, dedupe, normalization, and safe organization
-of DJ libraries. This repository includes the primary `djlib.py` workflow, a
-preflight checker, and a file organizer for normalized batches.
+DJLIB cleanup utilities for scanning, dedupe, normalization, and safe
+organization of DJ libraries. The toolkit includes a main workflow CLI,
+preflight validation, and a file organizer for normalized batches.
+
+## Features
+
+- End-to-end DJ library workflow: scan → probe → tags → dedupe → normalize
+- Preflight validation for tools and environment readiness
+- Normalized batch organizer with quality ranking and quarantine
+- Metadata stripping with configurable tag preservation (default: artist, track)
+- Dynamic path resolution with workspace overrides
+- Progress tracking, dry-run support, and detailed reporting
 
 ## Requirements
 
@@ -10,7 +19,7 @@ preflight checker, and a file organizer for normalized batches.
 - Tools: `ffmpeg`, `ffprobe`, `sqlite3`, `fpcalc`
 - Python: `mutagen`
 
-## Key Modules
+## Project Modules
 
 - `scripts/djlib.py`: main DJLIB workflow CLI
 - `scripts/preFlight_djlib_check.py`: environment validation
@@ -36,4 +45,26 @@ python -m scripts.file_organizer.main \
   --dry-run
 ```
 
-For full command coverage, see `COMMAND_CHEATSHEET_ALL.md`.
+## Workflow Safety
+
+- Use `--dry-run` before applying changes
+- Use `--prompt-backup` to control backup-on-overwrite
+- Review quarantine contents before removal
+
+## Architecture
+
+- `djlib.py`: main orchestration CLI (scan → probe → tags → dedupe → normalize)
+- `preFlight_djlib_check.py`: dependency and environment validation
+- `file_organizer`: normalized batch organizer with dynamic paths
+- `COMMAND_CHEATSHEET_ALL.md`: complete CLI usage and examples
+
+## Troubleshooting
+
+- Preflight errors: install missing binaries or Python modules, then rerun
+- `--music-root` errors: verify path exists and is not `/` or `$HOME`
+- Unexpected quarantines: review duplicate rules and quality ranking
+- Slow runs: use `--limit` for smaller batches and validate disk throughput
+
+## Documentation
+
+For full command coverage and examples, see `COMMAND_CHEATSHEET_ALL.md`.
