@@ -4,6 +4,8 @@ A comprehensive Python tool for managing, organizing, and maintaining DJ music
 libraries with advanced duplicate detection, metadata normalization, and Serato
 integration.
 
+Project Board: https://github.com/users/E7H31234L/projects/3
+
 ## 🎯 Overview
 
 DJLIB provides a complete pipeline for managing large music libraries with
